@@ -2,7 +2,7 @@
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.IO;
 using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms; using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("Capturas")] [assembly: System.Reflection.AssemblyProduct("Capturas")] [assembly: System.Reflection.AssemblyCompany("Sax")] [assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyTitle("Capturas")] [assembly: System.Reflection.AssemblyProduct("Capturas")] [assembly: System.Reflection.AssemblyCompany("Sax")] [assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 
 public class Capturas : Form {
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
@@ -30,7 +30,7 @@ public class Capturas : Form {
     public Button Tomar, Abrir, Guardar, Cerrar; public int Hechas; public bool Oculta;
     readonly System.Windows.Forms.Timer aviso = new System.Windows.Forms.Timer(); Font simbolos; System.Drawing.Drawing2D.GraphicsPath borde; public string Estado = "listo";
     readonly object turno = new object(); int pendientes; Point agarre;
-    static readonly Color Azul = Color.FromArgb(47, 93, 140), Rojo = Color.FromArgb(163, 58, 75), Verde = Color.FromArgb(46, 125, 90);
+    static readonly Color Azul = Color.FromArgb(47, 93, 140), Rojo = Color.FromArgb(163, 58, 75); public static readonly Color Verde = Color.FromArgb(46, 125, 90);
 
     // Idioma y modo: se cambian en los menus y quedan en aspecto.txt. La primera vez, el idioma de Windows y modo noche.
     public static bool En = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "es", Dia; public static Color Fondo, Gris, Tinta, Filo, Puntos, Suave;
@@ -119,7 +119,7 @@ public class Capturas : Form {
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); mio = Handle; Oculta = SetWindowDisplayAffinity(Handle, 0x11); Keys k;
         try { if (File.Exists(Ajustes) && Enum.TryParse(File.ReadAllText(Ajustes).Trim(), out k) && Vale(k)) Atajo = k; } catch (IOException) { } Poner(Atajo); if (oido == null) { oir = Oir; oido = new Thread(Escuchar, 262144) { IsBackground = true, Priority = ThreadPriority.AboveNormal }; oido.Start(); } }
     protected override void WndProc(ref Message m) {
-        if (m.Msg == 0x312 || m.Msg == 0x8001) Capturar(Screen.FromPoint(Cursor.Position)); else if (m.Msg == Volver && Volver != 0) Mostrar(); base.WndProc(ref m);
+        if (m.Msg == 0x312 || m.Msg == 0x8001) Capturar(Screen.FromPoint(Cursor.Position), true); else if (m.Msg == Volver && Volver != 0) Mostrar(); base.WndProc(ref m);
         if (m.Msg == 0x24) Marshal.WriteInt64(m.LParam, 24, 0);      // sin el alto minimo que impone Windows
     }
     // La barra nunca toma el foco; el menu si lo necesita, para cerrarse al hacer clic fuera.
@@ -146,7 +146,7 @@ public class Capturas : Form {
     }
     static bool Abajo(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
     public void Esconder() { Hide(); if (!File.Exists(Ajustes)) { Guarda(); Icono.ShowBalloonTip(4000, "Capturas", T("Sigo aquí, junto al reloj. ", "Still here, next to the clock. ") + Nombre(Atajo) + T(" captura.", " captures."), ToolTipIcon.None); } }
-    public void Mostrar() { Show(); TopMost = false; TopMost = true; }
+    public void Mostrar() { if (Nota != null) Nota.Hide(); Show(); TopMost = false; TopMost = true; }
     static void Luego(Action a) { var t = new System.Windows.Forms.Timer { Interval = 300 }; t.Tick += (s, v) => { t.Dispose(); a(); }; t.Start(); }      // que se cierre el menu antes
     void Guarda() { try { File.WriteAllText(Ajustes, Atajo.ToString()); } catch (Exception ex) { Fallo(ex.Message); } }
 
@@ -178,7 +178,13 @@ public class Capturas : Form {
     static Icon Dibujo() { try { return Icon.ExtractAssociatedIcon(typeof(Capturas).Assembly.Location); } catch (ArgumentException) { return SystemIcons.Application; } }
     protected override void OnPaint(PaintEventArgs e) { using (var l = new Pen(Filo, 2)) e.Graphics.DrawPath(l, borde); using (var b = new SolidBrush(Puntos)) for (int i = 0; i < 3; i++) e.Graphics.FillEllipse(b, 5, Height / 2 - 8 + i * 6, 3, 3); }
 
-    void Capturar(Screen s) {
+    // Minimizada, cada captura con el atajo muestra el aviso. Con la barra a la vista basta su visto verde.
+    public Noti Nota;
+    void Avisar(Screen s) {
+        if (Visible) return; if (Nota == null) { Nota = new Noti(Tomar.Height / 26f); Nota.Click += (o, v) => { Nota.Hide(); VerCarpeta(); }; }
+        Nota.Mostrar(T("Captura guardada", "Screenshot saved") + " · " + Hechas, T("Clic para ver la carpeta", "Click to open the folder"), s.WorkingArea);
+    }
+    void Capturar(Screen s, bool atajo = false) {
         DateTime cuando = DateTime.Now; var r = s.Bounds; string donde = Carpeta, nombre = T("Captura ", "Screenshot "); if (Thread.VolatileRead(ref pendientes) > 20) { Fallo(T("El disco va lento: espera un momento", "The disk is slow: wait a moment")); return; }
         Interlocked.Increment(ref pendientes);
         new Thread(() => {
@@ -191,7 +197,7 @@ public class Capturas : Form {
                     m.Save(f, ImageFormat.Png); } }
             catch (Exception ex) { error = ex.Message; }
             finally { if (m != null) m.Dispose(); Interlocked.Decrement(ref pendientes); }
-            try { BeginInvoke((Action)(() => { if (error != null) Fallo(error); else { Hechas++; Ver("guardada", Verde, 700); Contador(); } })); } catch (InvalidOperationException) { }
+            try { BeginInvoke((Action)(() => { if (error != null) Fallo(error); else { Hechas++; Ver("guardada", Verde, 700); Contador(); if (atajo) Avisar(s); } })); } catch (InvalidOperationException) { }
         }).Start();
     }
     void Fallo(string que) { Icono.ShowBalloonTip(4000, T("No se guardó la captura", "Screenshot not saved"), que, ToolTipIcon.Warning); Ver("fallo", Rojo, 2500); ayuda.SetToolTip(Tomar, que); }
@@ -203,6 +209,29 @@ public class Capturas : Form {
         Escala(); bool inicio = Array.IndexOf(a, "--inicio") >= 0, nueva; a = Array.FindAll(a, x => x != "--inicio"); if (a.Length > 0) { Carpeta = a[0]; Ajustes = Path.Combine(a[0], "atajo.txt"); }
         using (new Mutex(true, "Capturas de Sax" + (a.Length > 0 ? " prueba" : ""), out nueva)) { if (!nueva) { if (!inicio) PostMessage((IntPtr)0xFFFF, Volver, IntPtr.Zero, IntPtr.Zero); return; } Application.EnableVisualStyles(); var c = new Capturas();
             if (inicio) { c.FormClosed += (s, v) => Application.ExitThread(); c.CreateControl(); GC.KeepAlive(c.Handle); Application.Run(); } else Application.Run(c); }      // con Windows: directa junto al reloj
+    }
+}
+
+// Aviso propio: sin sonido, no quita el foco y no sale en las capturas.
+public class Noti : Form {
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr tras, int x, int y, int an, int al, uint f);
+    readonly System.Windows.Forms.Timer reloj = new System.Windows.Forms.Timer { Interval = 1800 }; readonly float e; readonly Font chica = new Font("Segoe UI", 8.5f), visto = new Font("Segoe MDL2 Assets", 13f); string uno = "", dos = "";
+    public Noti(float escala) {
+        e = escala; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; DoubleBuffered = true; Cursor = Cursors.Hand; Font = new Font("Segoe UI Semibold", 9.5f);
+        ClientSize = new Size((int)(218 * e), (int)(48 * e)); reloj.Tick += (s, v) => { reloj.Stop(); Hide(); };
+    }
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle = p.ExStyle & ~0x40000 | 0x08000000 | 0x80 | 0x8; return p; } }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override void OnHandleCreated(EventArgs v) { base.OnHandleCreated(v); SetWindowDisplayAffinity(Handle, 0x11); }
+    public void Mostrar(string a, string b, Rectangle zona) {
+        uno = a; dos = b; BackColor = Capturas.Fondo; int m = (int)(14 * e); Location = new Point(zona.Right - Width - m, zona.Bottom - Height - m); Invalidate(); Show(); SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); reloj.Stop(); reloj.Start();
+    }
+    protected override void OnPaint(PaintEventArgs v) {
+        var g = v.Graphics; var f = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis; int x = (int)(44 * e), h = Height / 2;
+        using (var b = new SolidBrush(Capturas.Verde)) g.FillRectangle(b, 0, 0, (int)(4 * e), Height); using (var l = new Pen(Capturas.Puntos)) g.DrawRectangle(l, 0, 0, Width - 1, Height - 1);
+        TextRenderer.DrawText(g, "\uE73E", visto, new Rectangle((int)(14 * e), 0, x, Height), Capturas.Dia ? Capturas.Verde : Color.FromArgb(94, 200, 150), f);
+        TextRenderer.DrawText(g, uno, Font, new Rectangle(x, (int)(5 * e), Width - x - 6, h - (int)(4 * e)), Capturas.Tinta, f); TextRenderer.DrawText(g, dos, chica, new Rectangle(x, h, Width - x - 6, h - (int)(5 * e)), Capturas.Suave, f);
     }
 }
 

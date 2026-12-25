@@ -29,7 +29,7 @@ Las capturas son PNG con la fecha y la hora en el nombre. Se guardan en `Imágen
 
 **Límites:** los vídeos protegidos salen en negro. La interfaz está en español.
 
-**Compilar:** ejecuta `Compilar.cmd`; usa el compilador que ya trae Windows. `Compilar.cmd pruebas` ejecuta también las 18 pruebas, que hacen capturas de tu pantalla y las dejan en `pruebas\prueba`.
+**Compilar:** ejecuta `Compilar.cmd`; usa el compilador que ya trae Windows. `Compilar.cmd pruebas` ejecuta también las 19 pruebas, que hacen capturas de tu pantalla y las dejan en `pruebas\prueba`.
 
 ## English
 
@@ -60,4 +60,4 @@ Screenshots are PNG files named with date and time. They go to `Pictures\Captura
 
 You may use, change and share Capturas for noncommercial purposes, keeping the `Required Notice` line that credits Sax.
 
-SHA-256 (ZIP): `a9789fa308d3fbe9c0a9c3ede7459e91822b254def4ae36843f5c519a2e3a79a`
+SHA-256 (ZIP): `01077089bc4b33f6655522ee99107ac746e3c4aebac21182529171f53647504a`

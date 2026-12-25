@@ -30,7 +30,7 @@ public class Capturas : Form {
     static readonly Color Fondo = Color.FromArgb(17, 20, 27), Azul = Color.FromArgb(47, 93, 140), Gris = Color.FromArgb(34, 39, 50), Rojo = Color.FromArgb(163, 58, 75), Verde = Color.FromArgb(46, 125, 90);
 
     public Capturas() {
-        Text = "Capturas"; FormBorderStyle = FormBorderStyle.None; TopMost = true; BackColor = Fondo; StartPosition = FormStartPosition.Manual;
+        Text = "Capturas"; ShowInTaskbar = false; FormBorderStyle = FormBorderStyle.None; TopMost = true; BackColor = Fondo; StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None; Font = new Font("Segoe UI", 9.5f); float e; using (var g = Graphics.FromHwnd(IntPtr.Zero)) e = g.DpiX / 96f;
         int x = (int)(13 * e), y = (int)(3 * e), alto = (int)(26 * e); simbolos = new Font("Segoe MDL2 Assets", 10.5f);
         Tomar = Boton("", ref x, y, 58, alto, e, Azul); Abrir = Boton("\uE838", ref x, y, 30, alto, e, Gris); Guardar = Boton("\uE921", ref x, y, 24, alto, e, Fondo); Cerrar = Boton("\uE8BB", ref x, y, 24, alto, e, Fondo);
@@ -70,8 +70,8 @@ public class Capturas : Form {
         var b = new Button { Text = texto, Left = x, Top = y, Width = (int)(ancho * e), Height = alto, BackColor = c, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, TabStop = false };
         b.FlatAppearance.BorderSize = 0; Controls.Add(b); x += b.Width + (int)(3 * e); return b;
     }
-    // No roba el foco: los menus abiertos siguen abiertos al capturar.
-    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x8; return p; } }
+    // No roba el foco (los menus abiertos siguen abiertos al capturar) ni sale en la barra de tareas o en Alt+Tab: solo junto al reloj.
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8; return p; } }
     protected override bool ShowWithoutActivation { get { return true; } }
     // Windows deja esta ventana fuera de las capturas.
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Oculta = SetWindowDisplayAffinity(Handle, 0x11); Keys k;
@@ -123,7 +123,7 @@ public class Capturas : Form {
     public bool Cambiar(Keys k) { var viejo = Atajo; if (Vale(k) && Poner(k)) { Guarda(); return true; } Poner(viejo); return false; }
     void Elegir() {
         if (eligiendo) return; eligiendo = true; comida = false; UnregisterHotKey(Handle, 1); Keys elegido = Keys.None;
-        using (var d = new Form { Text = "Atajo para capturar", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, TopMost = true, KeyPreview = true, StartPosition = FormStartPosition.CenterScreen, BackColor = Fondo, ForeColor = Color.White, Font = Font, ClientSize = new Size(Tomar.Height * 15, Tomar.Height * 5) }) {
+        using (var d = new Form { Text = "Atajo para capturar", ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, TopMost = true, KeyPreview = true, StartPosition = FormStartPosition.CenterScreen, BackColor = Fondo, ForeColor = Color.White, Font = Font, ClientSize = new Size(Tomar.Height * 15, Tomar.Height * 5) }) {
             var l = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Pulsa la combinación que quieras.\nPor ejemplo: F8, Impr Pant o Ctrl+Alt+S.\n\nEsc para dejarlo como está." }; d.Controls.Add(l);
             KeyEventHandler f = (s, v) => { v.Handled = v.SuppressKeyPress = true; if (v.KeyCode == Keys.Escape) { d.Close(); return; } if (!Vale(v.KeyData)) { if (v.KeyCode != Keys.ControlKey && v.KeyCode != Keys.Menu && v.KeyCode != Keys.ShiftKey) l.Text = "Esa tecla sola la necesitas para escribir.\nSúmale Ctrl o Alt, o usa una tecla F."; return; }
                 if (Cambiar(v.KeyData)) { elegido = v.KeyData; d.Close(); } else { UnregisterHotKey(Handle, 1); l.Text = Nombre(v.KeyData) + " ya lo usa otro programa.\nPrueba con otra combinación."; } };

@@ -20,6 +20,7 @@ Las capturas son PNG con la fecha y la hora en el nombre. Se guardan en `Imágen
 | Carpeta | Abre la carpeta | Cambiarla o volver a la anterior |
 | Icono junto al reloj | Muestra la barra | Capturar, carpeta, atajo y cerrar |
 
+- No ocupa la barra de tareas: solo aparece junto al reloj.
 - La barra no sale en las capturas ni quita el foco a lo que estás usando.
 - El atajo captura el monitor donde está el ratón, también con la barra minimizada.
 - **Mejor una tecla sola, como F1 o F8.** Así puedes capturar mientras te desplazas con la rueda apretada. Con Ctrl o Alt, el navegador corta el desplazamiento.
@@ -28,7 +29,7 @@ Las capturas son PNG con la fecha y la hora en el nombre. Se guardan en `Imágen
 
 **Límites:** los vídeos protegidos salen en negro. La interfaz está en español.
 
-**Compilar:** ejecuta `Compilar.cmd`; usa el compilador que ya trae Windows. `Compilar.cmd pruebas` ejecuta también las 17 pruebas, que hacen capturas de tu pantalla y las dejan en `pruebas\prueba`.
+**Compilar:** ejecuta `Compilar.cmd`; usa el compilador que ya trae Windows. `Compilar.cmd pruebas` ejecuta también las 18 pruebas, que hacen capturas de tu pantalla y las dejan en `pruebas\prueba`.
 
 ## English
 
@@ -43,6 +44,7 @@ Screenshots are PNG files named with date and time. They go to `Pictures\Captura
 - Left-click the camera to capture, right-click it for settings (shortcut, folder, counter).
 - Left-click the folder to open it, right-click to change it.
 - The minimize button sends the bar to the notification area. The shortcut keeps working there.
+- It stays out of the taskbar and shows only in the notification area.
 - The bar never appears in screenshots and never takes focus.
 - A single key such as F1 or F8 works best: browsers stop middle-button scrolling when they receive Ctrl or Alt.
 
@@ -58,4 +60,4 @@ Screenshots are PNG files named with date and time. They go to `Pictures\Captura
 
 You may use, change and share Capturas for noncommercial purposes, keeping the `Required Notice` line that credits Sax.
 
-SHA-256 (ZIP): `52d1b0047f8ec94dd2897a0ae3d567099ccfaecaf422ff4a5ae6cc960c596f6e`
+SHA-256 (ZIP): `a9789fa308d3fbe9c0a9c3ede7459e91822b254def4ae36843f5c519a2e3a79a`

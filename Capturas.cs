@@ -1,0 +1,162 @@
+// Capturas: barra siempre encima que guarda la pantalla con un clic o una tecla. Creado por Sax. PolyForm Noncommercial 1.0.0.
+using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.IO;
+using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
+
+[assembly: System.Reflection.AssemblyTitle("Capturas")] [assembly: System.Reflection.AssemblyProduct("Capturas")] [assembly: System.Reflection.AssemblyCompany("Sax")] [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+
+public class Capturas : Form {
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    delegate IntPtr Gancho(int n, IntPtr que, IntPtr dato);
+    [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int tipo, Gancho g, IntPtr mod, uint hilo);
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr g);
+    [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr g, int n, IntPtr que, IntPtr dato);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string s);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint tecla);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string s);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr a, IntPtr b);
+    static readonly int Volver = RegisterWindowMessage("Capturas de Sax: mostrar");
+    public static string Ajustes = Path.Combine(Path.GetDirectoryName(typeof(Capturas).Assembly.Location), "atajo.txt");
+    public Keys Atajo = Keys.Control | Keys.Alt | Keys.S; public bool AtajoListo; public NotifyIcon Icono; public ContextMenuStrip MCamara, MCarpeta; ToolStripMenuItem mAtajo, cAtajo; IntPtr previa; Gancho oir; IntPtr gancho; bool comida, eligiendo; ToolTip ayuda;
+    public static string Carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Capturas"), Anterior = ""; static string DondeCarpeta { get { return Path.Combine(Path.GetDirectoryName(Ajustes), "carpeta.txt"); } }
+    public Button Tomar, Abrir, Guardar, Cerrar; public int Hechas; public bool Oculta;
+    readonly System.Windows.Forms.Timer aviso = new System.Windows.Forms.Timer(); Font simbolos; public string Estado = "listo";
+    readonly object turno = new object(); int pendientes; Point agarre;
+    static readonly Color Fondo = Color.FromArgb(17, 20, 27), Azul = Color.FromArgb(47, 93, 140), Gris = Color.FromArgb(34, 39, 50), Rojo = Color.FromArgb(163, 58, 75), Verde = Color.FromArgb(46, 125, 90);
+
+    public Capturas() {
+        Text = "Capturas"; FormBorderStyle = FormBorderStyle.None; TopMost = true; BackColor = Fondo; StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None; Font = new Font("Segoe UI", 9.5f); float e; using (var g = Graphics.FromHwnd(IntPtr.Zero)) e = g.DpiX / 96f;
+        int x = (int)(13 * e), y = (int)(3 * e), alto = (int)(26 * e); simbolos = new Font("Segoe MDL2 Assets", 10.5f);
+        Tomar = Boton("", ref x, y, 58, alto, e, Azul); Abrir = Boton("\uE838", ref x, y, 30, alto, e, Gris); Guardar = Boton("\uE921", ref x, y, 24, alto, e, Fondo); Cerrar = Boton("\uE8BB", ref x, y, 24, alto, e, Fondo);
+        Abrir.Font = simbolos; Guardar.Font = Cerrar.Font = new Font("Segoe MDL2 Assets", 7f); Tomar.Paint += PintarTomar;
+        Tomar.AccessibleName = "Capturar"; Abrir.AccessibleName = "Ver la carpeta"; Guardar.AccessibleName = "Minimizar junto al reloj"; Cerrar.AccessibleName = "Cerrar";
+        ClientSize = new Size(x, alto + 2 * y); var a = Screen.PrimaryScreen.WorkingArea; Location = new Point(a.Right - Width - 16, a.Bottom - Height - 16);
+        using (var f = new System.Drawing.Drawing2D.GraphicsPath()) { int q = (int)(10 * e); f.AddArc(0, 0, q, q, 180, 90); f.AddArc(Width - q, 0, q, q, 270, 90); f.AddArc(Width - q, Height - q, q, q, 0, 90); f.AddArc(0, Height - q, q, q, 90, 90); f.CloseFigure(); Region = new Region(f); }
+        try { if (File.Exists(DondeCarpeta)) { var f = File.ReadAllLines(DondeCarpeta); if (f.Length > 0 && f[0].Trim() != "") Carpeta = f[0].Trim(); if (f.Length > 1) Anterior = f[1].Trim(); } } catch (IOException) { }
+        var t = ayuda = new ToolTip(); t.SetToolTip(Tomar, "Guarda la pantalla ahora. Clic derecho: ajustes"); t.SetToolTip(Abrir, Carpeta + "\nClic derecho: cambiarla");
+        Tomar.Click += (s, v) => Capturar(Screen.FromControl(this));
+        Abrir.Click += (s, v) => VerCarpeta(); Cerrar.Click += (s, v) => Close(); Guardar.Click += (s, v) => Esconder();
+        t.SetToolTip(Guardar, "Dejarla junto al reloj"); t.SetToolTip(Cerrar, "Cerrar del todo");
+        var menu = new ContextMenuStrip(); menu.Items.Add("Abrir", null, (s, v) => Mostrar()).Font = new Font(Font, FontStyle.Bold); menu.Items.Add("Capturar ahora", null, (s, v) => Luego(() => Capturar(Screen.FromPoint(Cursor.Position))));
+        menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Ver la carpeta", null, (s, v) => VerCarpeta()); menu.Items.Add("Elegir otra carpeta…", null, (s, v) => OtraCarpeta());
+        mAtajo = new ToolStripMenuItem("Atajo", null, (s, v) => Elegir()); menu.Items.Add(mAtajo); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Cerrar", null, (s, v) => Close());
+        // Clic derecho en la camara: ajustes. En la carpeta: donde se guarda.
+        MCamara = new ContextMenuStrip(); cAtajo = new ToolStripMenuItem("Atajo", null, (s, v) => Elegir()); MCamara.Items.Add(cAtajo); MCamara.Items.Add("Cambiar carpeta…", null, (s, v) => OtraCarpeta());
+        MCamara.Items.Add("Poner el contador a cero", null, (s, v) => { Hechas = 0; Icono.Text = "Capturas"; Tomar.Invalidate(); }); MCamara.Items.Add(new ToolStripSeparator()); MCamara.Items.Add("Minimizar junto al reloj", null, (s, v) => Esconder()); MCamara.Items.Add("Cerrar", null, (s, v) => Close());
+        MCarpeta = new ContextMenuStrip { ShowItemToolTips = true }; var ruta = new ToolStripMenuItem { Enabled = false }; var normal = new ToolStripMenuItem("Volver", null, (s, v) => Usar(Anterior)); MCarpeta.Items.Add(ruta); MCarpeta.Items.Add(new ToolStripSeparator());
+        MCarpeta.Items.Add("Cambiar carpeta…", null, (s, v) => OtraCarpeta()); MCarpeta.Items.Add(normal); MCarpeta.Items.Add("Ver la carpeta", null, (s, v) => VerCarpeta());
+        MCarpeta.Opening += (s, v) => { ruta.Text = "Guarda en: " + (Carpeta.Length > 60 ? "…" + Carpeta.Substring(Carpeta.Length - 58) : Carpeta).Replace("&", "&&"); normal.Visible = Anterior != ""; normal.Text = "Volver a " + Path.GetFileName(Anterior.TrimEnd('\\')).Replace("&", "&&"); normal.ToolTipText = Anterior; };
+        Tomar.MouseUp += (s, v) => { if (v.Button == MouseButtons.Right) Desplegar(MCamara, Tomar); }; Abrir.MouseUp += (s, v) => { if (v.Button == MouseButtons.Right) Desplegar(MCarpeta, Abrir); };
+        foreach (var m in new[] { MCamara, MCarpeta }) m.Closed += (s, v) => { if (v.CloseReason == ToolStripDropDownCloseReason.Keyboard) SetForegroundWindow(previa); };
+        Icono = new NotifyIcon { Icon = Dibujo(), Text = "Capturas", ContextMenuStrip = menu, Visible = true }; Icono.MouseClick += (s, v) => { if (v.Button == MouseButtons.Left) Mostrar(); };
+        MouseDown += (s, v) => agarre = v.Location; MouseMove += (s, v) => { if (v.Button == MouseButtons.Left) Location = new Point(Left + v.X - agarre.X, Top + v.Y - agarre.Y); };
+        aviso.Tick += (s, v) => { aviso.Stop(); Ver("listo", Azul, 0); ayuda.SetToolTip(Tomar, "Guarda la pantalla ahora. Clic derecho: ajustes"); };
+        FormClosing += (s, v) => { Icono.Visible = false; UnhookWindowsHookEx(gancho); for (int i = 0; i < 500 && Thread.VolatileRead(ref pendientes) > 0; i++) Thread.Sleep(20); };
+    }
+    void Ver(string estado, Color c, int ms) { Estado = estado; Tomar.BackColor = c; Tomar.Invalidate(); aviso.Stop(); if (ms > 0) { aviso.Interval = ms; aviso.Start(); } }
+    // Camara y cuantas llevas; un visto al guardar y una exclamacion si no se pudo.
+    void PintarTomar(object s, PaintEventArgs v) {
+        string g = Estado == "guardada" ? "\uE73E" : Estado == "fallo" ? "\uE783" : "\uE722", n = Hechas == 0 ? "" : Hechas > 999 ? "999+" : Hechas.ToString(); var f = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        int a = TextRenderer.MeasureText(v.Graphics, g, simbolos, Size.Empty, f).Width, b = n == "" ? 0 : TextRenderer.MeasureText(v.Graphics, n, Font, Size.Empty, f).Width + 5, x = (Tomar.Width - a - b) / 2;
+        TextRenderer.DrawText(v.Graphics, g, simbolos, new Rectangle(x, 0, a + 2, Tomar.Height), Color.White, f); if (n != "") TextRenderer.DrawText(v.Graphics, n, Font, new Rectangle(x + a + 5, 0, b + 4, Tomar.Height), Color.White, f);
+    }
+    Button Boton(string texto, ref int x, int y, int ancho, int alto, float e, Color c) {
+        var b = new Button { Text = texto, Left = x, Top = y, Width = (int)(ancho * e), Height = alto, BackColor = c, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, TabStop = false };
+        b.FlatAppearance.BorderSize = 0; Controls.Add(b); x += b.Width + (int)(3 * e); return b;
+    }
+    // No roba el foco: los menus abiertos siguen abiertos al capturar.
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x8; return p; } }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    // Windows deja esta ventana fuera de las capturas.
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Oculta = SetWindowDisplayAffinity(Handle, 0x11); Keys k;
+        try { if (File.Exists(Ajustes) && Enum.TryParse(File.ReadAllText(Ajustes).Trim(), out k) && Vale(k)) Atajo = k; } catch (IOException) { } Poner(Atajo); if (gancho == IntPtr.Zero) { oir = Oir; gancho = SetWindowsHookEx(13, oir, GetModuleHandle(null), 0); } }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == 0x312 || m.Msg == 0x8001) Capturar(Screen.FromPoint(Cursor.Position)); else if (m.Msg == Volver && Volver != 0) Mostrar(); base.WndProc(ref m);
+        if (m.Msg == 0x24) Marshal.WriteInt64(m.LParam, 24, 0);      // sin el alto minimo que impone Windows
+    }
+    // La barra nunca toma el foco; el menu si lo necesita, para cerrarse al hacer clic fuera.
+    public void Desplegar(ContextMenuStrip m, Control b) { previa = GetForegroundWindow(); SetForegroundWindow(Handle); m.Show(b, new Point(0, 0), ToolStripDropDownDirection.AboveRight); }
+    void VerCarpeta() { try { Directory.CreateDirectory(Carpeta); System.Diagnostics.Process.Start(Carpeta); } catch (Exception ex) { Fallo(ex.Message); } }
+    void OtraCarpeta() {
+        using (var d = new FolderBrowserDialog { Description = "¿Dónde guardo las capturas?", SelectedPath = Directory.Exists(Carpeta) ? Carpeta : "", ShowNewFolderButton = true })
+        using (var arriba = new Form { TopMost = true }) { var h = arriba.Handle; if (d.ShowDialog(arriba) == DialogResult.OK) Usar(d.SelectedPath); }
+    }
+    public void Usar(string f) { if (string.Equals(f, Carpeta, StringComparison.OrdinalIgnoreCase)) return; Anterior = Carpeta; Carpeta = f; ayuda.SetToolTip(Abrir, f + "\nClic derecho: cambiarla"); try { File.WriteAllLines(DondeCarpeta, new[] { Carpeta, Anterior }); } catch (Exception ex) { Fallo(ex.Message); } }
+
+    // La tecla del atajo se queda aqui entera, al pulsarla y al soltarla: si no, Brave recibe el soltar y corta el desplazamiento con la rueda.
+    // Solo compara con tu atajo; las demas teclas pasan sin mirarse ni guardarse.
+    IntPtr Oir(int n, IntPtr que, IntPtr dato) {
+        if (n == 0 && !eligiendo && AtajoListo && Marshal.ReadInt32(dato) == (int)(Atajo & Keys.KeyCode)) {
+            int q = (int)que; bool baja = q == 0x100 || q == 0x104;
+            if (!baja) { if (comida) { comida = false; return (IntPtr)1; } }
+            else if (comida) return (IntPtr)1;
+            else if (Abajo(0x11) == ((Atajo & Keys.Control) != 0) && Abajo(0x12) == ((Atajo & Keys.Alt) != 0) && Abajo(0x10) == ((Atajo & Keys.Shift) != 0) && !Abajo(0x5B) && !Abajo(0x5C)) { comida = true; PostMessage(Handle, 0x8001, IntPtr.Zero, IntPtr.Zero); return (IntPtr)1; }
+        }
+        return CallNextHookEx(gancho, n, que, dato);
+    }
+    static bool Abajo(int k) { return (GetAsyncKeyState(k) & 0x8000) != 0; }
+    public void Esconder() { Hide(); if (!File.Exists(Ajustes)) { Guarda(); Icono.ShowBalloonTip(4000, "Capturas", "Sigo aquí, junto al reloj. " + Nombre(Atajo) + " captura.", ToolTipIcon.None); } }
+    public void Mostrar() { Show(); TopMost = false; TopMost = true; }
+    static void Luego(Action a) { var t = new System.Windows.Forms.Timer { Interval = 300 }; t.Tick += (s, v) => { t.Dispose(); a(); }; t.Start(); }      // que se cierre el menu antes
+    void Guarda() { try { File.WriteAllText(Ajustes, Atajo.ToString()); } catch (Exception ex) { Fallo(ex.Message); } }
+
+    // Una letra o numero sin Ctrl, Alt o Win dejaria esa tecla inservible para escribir.
+    public static bool Vale(Keys k) {
+        var c = k & Keys.KeyCode; if (c == Keys.None || c == Keys.ControlKey || c == Keys.ShiftKey || c == Keys.Menu || c == Keys.LWin || c == Keys.RWin || c == Keys.Escape) return false;
+        return (k & (Keys.Control | Keys.Alt)) != 0 || (c >= Keys.F1 && c <= Keys.F24) || c == Keys.PrintScreen || c == Keys.Pause || c == Keys.Scroll || c == Keys.Insert;
+    }
+    public static string Nombre(Keys k) {
+        var c = k & Keys.KeyCode; string n = c == Keys.PrintScreen ? "Impr Pant" : c == Keys.Pause ? "Pausa" : c >= Keys.D0 && c <= Keys.D9 ? ((int)(c - Keys.D0)).ToString() : c == Keys.Space ? "Espacio" : c.ToString();
+        return ((k & Keys.Control) != 0 ? "Ctrl+" : "") + ((k & Keys.Alt) != 0 ? "Alt+" : "") + ((k & Keys.Shift) != 0 ? "Mayús+" : "") + n;
+    }
+    public bool Poner(Keys k) {
+        UnregisterHotKey(Handle, 1); uint mod = 0x4000u | ((k & Keys.Alt) != 0 ? 1u : 0) | ((k & Keys.Control) != 0 ? 2u : 0) | ((k & Keys.Shift) != 0 ? 4u : 0);
+        AtajoListo = RegisterHotKey(Handle, 1, mod, (uint)(k & Keys.KeyCode)); if (AtajoListo) Atajo = k;
+        cAtajo.Text = mAtajo.Text = AtajoListo ? "Cambiar atajo (" + Nombre(k) + ")…" : "Elegir atajo…"; return AtajoListo;
+    }
+    public bool Cambiar(Keys k) { var viejo = Atajo; if (Vale(k) && Poner(k)) { Guarda(); return true; } Poner(viejo); return false; }
+    void Elegir() {
+        if (eligiendo) return; eligiendo = true; comida = false; UnregisterHotKey(Handle, 1); Keys elegido = Keys.None;
+        using (var d = new Form { Text = "Atajo para capturar", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, TopMost = true, KeyPreview = true, StartPosition = FormStartPosition.CenterScreen, BackColor = Fondo, ForeColor = Color.White, Font = Font, ClientSize = new Size(Tomar.Height * 15, Tomar.Height * 5) }) {
+            var l = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Pulsa la combinación que quieras.\nPor ejemplo: F8, Impr Pant o Ctrl+Alt+S.\n\nEsc para dejarlo como está." }; d.Controls.Add(l);
+            KeyEventHandler f = (s, v) => { v.Handled = v.SuppressKeyPress = true; if (v.KeyCode == Keys.Escape) { d.Close(); return; } if (!Vale(v.KeyData)) { if (v.KeyCode != Keys.ControlKey && v.KeyCode != Keys.Menu && v.KeyCode != Keys.ShiftKey) l.Text = "Esa tecla sola la necesitas para escribir.\nSúmale Ctrl o Alt, o usa una tecla F."; return; }
+                if (Cambiar(v.KeyData)) { elegido = v.KeyData; d.Close(); } else { UnregisterHotKey(Handle, 1); l.Text = Nombre(v.KeyData) + " ya lo usa otro programa.\nPrueba con otra combinación."; } };
+            d.KeyDown += f; d.KeyUp += (s, v) => { if (v.KeyCode == Keys.PrintScreen) f(s, v); }; d.ShowDialog();
+        }
+        if (elegido == Keys.None) Poner(Atajo); eligiendo = false;
+    }
+    static Icon Dibujo() { try { return Icon.ExtractAssociatedIcon(typeof(Capturas).Assembly.Location); } catch (ArgumentException) { return SystemIcons.Application; } }
+    protected override void OnPaint(PaintEventArgs e) { using (var b = new SolidBrush(Color.FromArgb(90, 100, 120))) for (int i = 0; i < 3; i++) e.Graphics.FillEllipse(b, 5, Height / 2 - 8 + i * 6, 3, 3); }
+
+    void Capturar(Screen s) {
+        DateTime cuando = DateTime.Now; var r = s.Bounds; string donde = Carpeta; if (Thread.VolatileRead(ref pendientes) > 20) { Fallo("El disco va lento: espera un momento"); return; }
+        Interlocked.Increment(ref pendientes);
+        new Thread(() => {
+            string error = null; Bitmap m = null;
+            try {
+                m = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb); using (var g = Graphics.FromImage(m)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;      // guardar no le quita fluidez a lo demas
+                lock (turno) {
+                    Directory.CreateDirectory(donde); string b = Path.Combine(donde, "Captura " + cuando.ToString("yyyy-MM-dd HH-mm-ss-fff")), f = b + ".png"; for (int i = 2; File.Exists(f); i++) f = b + " (" + i + ").png";
+                    m.Save(f, ImageFormat.Png); } }
+            catch (Exception ex) { error = ex.Message; }
+            finally { if (m != null) m.Dispose(); Interlocked.Decrement(ref pendientes); }
+            try { BeginInvoke((Action)(() => { if (error != null) Fallo(error); else { Hechas++; Ver("guardada", Verde, 700); Icono.Text = "Capturas · " + Hechas + " guardadas"; } })); } catch (InvalidOperationException) { }
+        }).Start();
+    }
+    void Fallo(string que) { Icono.ShowBalloonTip(4000, "No se guardó la captura", que, ToolTipIcon.Warning); Ver("fallo", Rojo, 2500); ayuda.SetToolTip(Tomar, que); }
+
+    // Medidas reales en cada monitor, aunque tengan escalas distintas.
+    static void Escala() { try { if (SetProcessDpiAwarenessContext((IntPtr)(-4))) return; } catch (EntryPointNotFoundException) { } SetProcessDPIAware(); }
+
+    [STAThread] public static void Main(string[] a) {
+        Escala(); if (a.Length > 0) { Carpeta = a[0]; Ajustes = Path.Combine(a[0], "atajo.txt"); } bool nueva;
+        using (new Mutex(true, "Capturas de Sax" + (a.Length > 0 ? " prueba" : ""), out nueva)) { if (!nueva) { PostMessage((IntPtr)0xFFFF, Volver, IntPtr.Zero, IntPtr.Zero); return; } Application.EnableVisualStyles(); Application.Run(new Capturas()); }
+    }
+}

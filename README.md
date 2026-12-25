@@ -6,7 +6,7 @@
 
 ## Español
 
-Una barra pequeña, siempre encima, que guarda la pantalla completa con un clic o una tecla. Para Windows 10 (2004 o posterior) y 11. Ocupa 36 KB y no se instala.
+Una barra pequeña, siempre encima, que guarda la pantalla completa con un clic o una tecla. Para Windows 10 (2004 o posterior) y 11. Ocupa 38 KB y no se instala.
 
 1. [Descarga Capturas para Windows](./Capturas_Windows.zip) y descomprime el ZIP en una carpeta donde puedas escribir.
 2. Abre `Capturas.exe`.
@@ -16,11 +16,12 @@ Las capturas son PNG con la fecha y la hora en el nombre. Se guardan en `Imágen
 
 | Dónde | Clic izquierdo | Clic derecho |
 |---|---|---|
-| Cámara | Captura el monitor donde está la barra | Ajustes: atajo, carpeta, contador, modo e idioma |
+| Cámara | Captura el monitor donde está la barra | Ajustes: atajo, carpeta, contador, modo, idioma y arranque |
 | Carpeta | Abre la carpeta | Cambiarla o volver a la anterior |
 | Icono junto al reloj | Muestra la barra | Capturar, carpeta, atajo y cerrar |
 
 - **Modo noche y día, en español e inglés.** Se cambian con clic derecho en la cámara y quedan guardados.
+- Puede **arrancar con Windows**, directamente junto al reloj. Viene desactivado; se cambia con clic derecho en la cámara.
 - No ocupa la barra de tareas: solo aparece junto al reloj.
 - La barra no sale en las capturas ni quita el foco a lo que estás usando.
 - El atajo captura el monitor donde está el ratón, también con la barra minimizada.
@@ -30,11 +31,11 @@ Las capturas son PNG con la fecha y la hora en el nombre. Se guardan en `Imágen
 
 **Límites:** los vídeos protegidos salen en negro.
 
-**Compilar:** ejecuta `Compilar.cmd`; usa el compilador que ya trae Windows. `Compilar.cmd pruebas` ejecuta también las 32 pruebas, que hacen capturas de tu pantalla y las dejan en `pruebas\prueba`.
+**Compilar:** ejecuta `Compilar.cmd`; usa el compilador que ya trae Windows. `Compilar.cmd pruebas` ejecuta también las 34 pruebas, que hacen capturas de tu pantalla y las dejan en `pruebas\prueba`.
 
 ## English
 
-A small always-on-top bar that saves the full screen with one click or one key. For Windows 10 (2004 or later) and 11. 36 KB, no installation.
+A small always-on-top bar that saves the full screen with one click or one key. For Windows 10 (2004 or later) and 11. 38 KB, no installation.
 
 1. [Download Capturas for Windows](./Capturas_Windows.zip) and extract the ZIP to a folder you can write to.
 2. Run `Capturas.exe`.
@@ -46,6 +47,7 @@ Screenshots are PNG files named with date and time. They go to `Pictures\Captura
 - Left-click the folder to open it, right-click to change it.
 - The minimize button sends the bar to the notification area. The shortcut keeps working there.
 - **Night and day modes, in Spanish and English.** Right-click the camera to switch; your choice is remembered.
+- It can **start with Windows**, straight in the notification area. Off by default; right-click the camera to switch it.
 - It stays out of the taskbar and shows only in the notification area.
 - The bar never appears in screenshots and never takes focus.
 - A single key such as F1 or F8 works best: browsers stop middle-button scrolling when they receive Ctrl or Alt.
@@ -54,7 +56,7 @@ Screenshots are PNG files named with date and time. They go to `Pictures\Captura
 
 **Limits:** protected video is captured as black.
 
-**Build:** run `Compilar.cmd`, which uses the compiler included with Windows. `Compilar.cmd pruebas` also runs the 32 tests, which capture your screen into `pruebas\prueba`.
+**Build:** run `Compilar.cmd`, which uses the compiler included with Windows. `Compilar.cmd pruebas` also runs the 34 tests, which capture your screen into `pruebas\prueba`.
 
 ## Licencia / License
 
@@ -62,4 +64,4 @@ Screenshots are PNG files named with date and time. They go to `Pictures\Captura
 
 You may use, change and share Capturas for noncommercial purposes, keeping the `Required Notice` line that credits Sax.
 
-SHA-256 (ZIP): `67c14ad3fab834fc189d896a8f83a61f69fdc1e2a54a5afc5a8c5d1e21c64aaa`
+SHA-256 (ZIP): `15324c88e313001adafddf598788996ca3b39db3d33f4280e16b7a922406f511`

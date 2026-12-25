@@ -1,8 +1,8 @@
 // Capturas: barra siempre encima que guarda la pantalla con un clic o una tecla. Creado por Sax. PolyForm Noncommercial 1.0.0.
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.IO;
-using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
+using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms; using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("Capturas")] [assembly: System.Reflection.AssemblyProduct("Capturas")] [assembly: System.Reflection.AssemblyCompany("Sax")] [assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyTitle("Capturas")] [assembly: System.Reflection.AssemblyProduct("Capturas")] [assembly: System.Reflection.AssemblyCompany("Sax")] [assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 
 public class Capturas : Form {
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
@@ -38,7 +38,19 @@ public class Capturas : Form {
     readonly List<Action> textos = new List<Action>();
     static string T(string es, string en) { return En ? en : es; }
     ToolStripMenuItem Op(ContextMenuStrip m, string es, string en, Action a) { var i = new ToolStripMenuItem("", null, (s, v) => a()); m.Items.Add(i); textos.Add(() => i.Text = T(es, en)); return i; }
-    void Aspecto(ContextMenuStrip m) { var i = Op(m, "", "", Modo); textos.Add(() => i.Text = Dia ? T("Modo noche", "Night mode") : T("Modo día", "Day mode")); Op(m, "English", "Español", Idioma); }
+    void Aspecto(ContextMenuStrip m) { var i = Op(m, "", "", Modo); textos.Add(() => i.Text = Dia ? T("Modo noche", "Night mode") : T("Modo día", "Day mode")); Op(m, "English", "Español", Idioma);
+        var w = Op(m, "", "", () => { try { Arrancar(!Arranca()); } catch (Exception ex) { Fallo(ex.Message); } Textos(); }); textos.Add(() => w.Text = T("Arrancar con Windows: ", "Start with Windows: ") + (Arranca() ? T("sí", "on") : T("no", "off"))); m.Opening += (s, v) => Textos(); }
+    // Arrancar con Windows: solo para este usuario, sin permisos de administrador. Respeta si se desactivo en el Administrador de tareas.
+    public static string Registro = "Capturas"; const string Inicio = @"Software\Microsoft\Windows\CurrentVersion\Run", Permiso = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    static string Orden { get { return "\"" + typeof(Capturas).Assembly.Location + "\" --inicio"; } }
+    public static bool Arranca() {
+        using (var r = Registry.CurrentUser.OpenSubKey(Inicio)) if (r == null || !string.Equals(r.GetValue(Registro) as string, Orden, StringComparison.OrdinalIgnoreCase)) return false;
+        using (var r = Registry.CurrentUser.OpenSubKey(Permiso)) { var b = r == null ? null : r.GetValue(Registro) as byte[]; return b == null || b.Length == 0 || (b[0] & 1) == 0; }
+    }
+    public static void Arrancar(bool si) {
+        using (var r = Registry.CurrentUser.CreateSubKey(Inicio)) if (si) r.SetValue(Registro, Orden); else r.DeleteValue(Registro, false);
+        using (var r = Registry.CurrentUser.OpenSubKey(Permiso, true)) if (r != null) r.DeleteValue(Registro, false);
+    }
     public void Idioma() { En = !En; Textos(); Recordar(); }
     public void Modo() { Dia = !Dia; Pintar(); Textos(); Recordar(); }
     void Recordar() { try { File.WriteAllText(DondeAspecto, (En ? "en" : "es") + (Dia ? " dia" : " noche")); } catch (Exception ex) { Fallo(ex.Message); } }
@@ -188,8 +200,9 @@ public class Capturas : Form {
     static void Escala() { try { if (SetProcessDpiAwarenessContext((IntPtr)(-4))) return; } catch (EntryPointNotFoundException) { } SetProcessDPIAware(); }
 
     [STAThread] public static void Main(string[] a) {
-        Escala(); if (a.Length > 0) { Carpeta = a[0]; Ajustes = Path.Combine(a[0], "atajo.txt"); } bool nueva;
-        using (new Mutex(true, "Capturas de Sax" + (a.Length > 0 ? " prueba" : ""), out nueva)) { if (!nueva) { PostMessage((IntPtr)0xFFFF, Volver, IntPtr.Zero, IntPtr.Zero); return; } Application.EnableVisualStyles(); Application.Run(new Capturas()); }
+        Escala(); bool inicio = Array.IndexOf(a, "--inicio") >= 0, nueva; a = Array.FindAll(a, x => x != "--inicio"); if (a.Length > 0) { Carpeta = a[0]; Ajustes = Path.Combine(a[0], "atajo.txt"); }
+        using (new Mutex(true, "Capturas de Sax" + (a.Length > 0 ? " prueba" : ""), out nueva)) { if (!nueva) { if (!inicio) PostMessage((IntPtr)0xFFFF, Volver, IntPtr.Zero, IntPtr.Zero); return; } Application.EnableVisualStyles(); var c = new Capturas();
+            if (inicio) { c.FormClosed += (s, v) => Application.ExitThread(); c.CreateControl(); GC.KeepAlive(c.Handle); Application.Run(); } else Application.Run(c); }      // con Windows: directa junto al reloj
     }
 }
 
